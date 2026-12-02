@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ХАЗИК — Winter Edition</title>
+    <style>
+                /* === КНОПКА ВКЛ/ВЫКЛ ЗВУКА === */
+        .sound-btn {
+            position: fixed;
+            bottom: 14px;
+            left: 14px;
+            background: rgba(15, 23, 42, 0.94);
+            border: 2px solid #38bdf8;
+            border-radius: 14px;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            cursor: pointer;
+            z-index: 40;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+            transition: border-color 0.2s, opacity 0.2s;
+            touch-action: manipulation;
+        }
+
+        .sound-btn.muted {
+            border-color: #475569;
+            opacity: 0.7;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            min-height: 100dvh;
+            background: radial-gradient(circle at center, #111827 0%, #050505 100%);
+            box-shadow: inset 0 0 60px rgba(186, 230, 253, 0.15);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            overflow-x: hidden;
+            position: relative;
+            padding: 34px 12px 95px 12px;
+        }
+
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        #flash-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(125, 211, 252, 0.65);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 50;
+            transition: opacity 0.4s ease-out;
+        }
+
+        .garland {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 26px;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 45;
+            overflow: hidden;
+            border-top: 2px solid #1e293b;
+        }
+
+        .garland span {
+            width: 9px;
+            height: 14px;
+            border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+            margin-top: 2px;
+            position: relative;
+            animation: bulbGlow 1.6s infinite alternate ease-in-out;
+        }
+
+        .garland span::before {
+            content: '';
+            position: absolute;
+            top: -3px;
+            left: 2px;
+            width: 5px;
+            height: 3px;
+            background: #334155;
+        }
+
+        .garland span:nth-child(4n+1) {
+            background: #ef4444;
+            box-shadow: 0 2px 10px #ef4444;
+            animation-delay: 0s;
+        }
+
+        .garland span:nth-child(4n+2) {
+            background: #38bdf8;
+            box-shadow: 0 2px 10px #38bdf8;
+            animation-delay: 0.4s;
+        }
+
+        .garland span:nth-child(4n+3) {
+            background: #eab308;
+            box-shadow: 0 2px 10px #eab308;
+            animation-delay: 0.8s;
+        }
+
+        .garland span:nth-child(4n+4) {
+            background: #22c55e;
+            box-shadow: 0 2px 10px #22c55e;
+            animation-delay: 1.2s;
+        }
+
+        @keyframes bulbGlow {
+            0% {
+                opacity: 0.35;
+                transform: scale(0.92);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1.08);
+            }
+        }
+
+        #achievement-toast {
+            position: fixed;
+            top: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.98));
+            border: 2px solid #ffd700;
+            border-radius: 14px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 8px 25px rgba(255, 215, 0, 0.5), 0 0 15px rgba(56, 189, 248, 0.35);
+            z-index: 100;
+            transition: top 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28), opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+            max-width: 92vw;
+        }
+
+        #achievement-toast.show {
+            top: 28px;
+            opacity: 1;
+        }
+
+        .ach-icon {
+            font-size: 1.5rem;
+        }
+
+        .ach-text {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+        }
+
+        .ach-title {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #ffd700;
+            font-weight: 800;
+        }
+
+        .ach-name {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 460px;
+            width: 100%;
+            gap: 12px;
+        }
+
+        .winter-title {
+            font-size: clamp(2.2rem, 8vw, 3rem);
+            font-weight: 900;
+            letter-spacing: 5px;
+            color: #ffffff;
+            text-shadow: 0 0 10px #7dd3fc, 0 0 22px #0284c7, 0 0 36px #0369a1;
+            text-align: center;
+            line-height: 1.1;
+        }
+
+        .subtitle {
+            font-size: 0.78rem;
+            color: #7dd3fc;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-top: -8px;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(125, 211, 252, 0.3);
+            border-radius: 12px;
+            padding: 10px 16px;
+            backdrop-filter: blur(8px);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #f8fafc;
+        }
+
+        .stat-value.balance {
+            color: #38bdf8;
+        }
+
+        .records-bar {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 215, 0, 0.25);
+            border-radius: 10px;
+            padding: 6px 10px;
+            margin-top: -6px;
+        }
+
+        .record-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.78rem;
+            color: #cbd5e1;
+        }
+
+        .record-val {
+            font-weight: 800;
+            color: #ffd700;
+        }
+
+        .record-val.new-record {
+            animation: recordPop 0.5s ease-out;
+        }
+
+        @keyframes recordPop {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.3);
+                color: #ffffff;
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .wheel-wrapper {
+            position: relative;
+            width: min(74vw, 290px);
+            height: min(74vw, 290px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 4px 0;
+        }
+
+        .pointer {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 12px solid transparent;
+            border-right: 12px solid transparent;
+            border-top: 24px solid #38bdf8;
+            filter: drop-shadow(0 0 8px #7dd3fc);
+            z-index: 20;
+            transform-origin: top center;
+        }
+
+        .pointer.tick {
+            animation: pointerTick 0.1s ease-in-out;
+        }
+
+        @keyframes pointerTick {
+            0% {
+                transform: translateX(-50%) rotate(0deg);
+            }
+
+            50% {
+                transform: translateX(-50%) rotate(-18deg);
+            }
+
+            100% {
+                transform: translateX(-50%) rotate(0deg);
+            }
+        }
+
+        #wheel-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 0 25px rgba(125, 211, 252, 0.45), inset 0 0 15px rgba(255, 215, 0, 0.4);
+            border: 3px solid #ffd700;
+            transition: transform 4.5s cubic-bezier(0.15, 0.85, 0.25, 1);
+        }
+
+        #status-msg {
+            text-align: center;
+            font-weight: bold;
+            font-size: 0.95rem;
+            min-height: 22px;
+            color: #bae6fd;
+        }
+
+        #refill-btn {
+            display: none;
+            background: #eab308;
+            color: #000;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .history-bar {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+            justify-content: center;
+            min-height: 24px;
+            flex-wrap: wrap;
+        }
+
+        .history-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            font-weight: bold;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .controls {
+            position: relative;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(125, 211, 252, 0.3);
+            border-radius: 14px;
+            padding: 16px 12px 12px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 6px;
+            backdrop-filter: blur(8px);
+        }
+
+        .controls::before {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: 12px;
+            right: 12px;
+            height: 10px;
+            background: linear-gradient(180deg, #ffffff 0%, #bae6fd 100%);
+            border-radius: 12px 12px 6px 6px;
+            pointer-events: none;
+        }
+
+        .bet-input-row {
+display: flex;
+gap: 6px;
+align-items: center;
+}
+input[type="number"] {
+flex: 1;
+min-width: 0;
+background: #0f172a;
+border: 1px solid #38bdf8;
+color: #fff;
+padding: 10px 12px;
+border-radius: 8px;
+font-size: 1rem;
+font-weight: bold;
+outline: none;
+}
+.quick-bet {
+background: #1e293b;
+border: 1px solid #475569;
+color: #cbd5e1;
+padding: 10px 11px;
+border-radius: 8px;
+cursor: pointer;
+font-weight: bold;
+font-size: 0.85rem;
+touch-action: manipulation;
+}
+.quick-bet:active { background: #334155; }
+.color-buttons {
+display: grid;
+grid-template-columns: 1fr 1fr 1fr;
+gap: 8px;
+padding-top: 4px;
+}
+.bet-btn {
+position: relative;
+padding: 12px 4px;
+border: 2px solid transparent;
+border-radius: 10px;
+color: #fff;
+font-weight: bold;
+font-size: 0.82rem;
+cursor: pointer;
+transition: transform 0.15s, border-color 0.15s;
+text-transform: uppercase;
+touch-action: manipulation;
+}
+.bet-btn::before {
+content: '';
+position: absolute;
+top: -4px;
+left: 5px;
+right: 5px;
+height: 7px;
+background: linear-gradient(180deg, #ffffff 30%, #e0f2fe 100%);
+border-radius: 10px 10px 4px 4px;
+pointer-events: none;
+}
+.bet-btn::after {
+content: '';
+position: absolute;
+top: 2px;
+right: 10px;
+width: 5px;
+height: 6px;
+background: #e0f2fe;
+border-radius: 0 0 50% 50%;
+pointer-events: none;
+}
+.bet-btn.red { background: #dc2626; }
+.bet-btn.black { background: #1e293b; border-color: #475569; }
+.bet-btn.green { background: #16a34a; }
+.bet-btn.selected {
+border-color: #7dd3fc;
+box-shadow: 0 0 14px rgba(125, 211, 252, 0.75);
+transform: scale(1.03);
+}
+#spin-btn {
+width: 100%;
+padding: 14px;
+background: linear-gradient(135deg, #0284c7, #38bdf8);
+border: none;
+border-radius: 10px;
+color: #fff;
+font-size: 1.05rem;
+font-weight: 800;
+letter-spacing: 2px;
+text-transform: uppercase;
+cursor: pointer;
+box-shadow: 0 0 18px rgba(56, 189, 248, 0.5);
+touch-action: manipulation;
+}
+#spin-btn:active:not(:disabled) { transform: scale(0.98); }
+#spin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.gift-box {
+position: fixed;
+bottom: 14px;
+right: 14px;
+background: rgba(15, 23, 42, 0.94);
+border: 2px solid #38bdf8;
+border-radius: 14px;
+padding: 8px 12px;
+display: flex;
+align-items: center;
+gap: 8px;
+cursor: pointer;
+z-index: 40;
+box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+touch-action: manipulation;
+}
+.gift-box.ready {
+border-color: #ffd700;
+box-shadow: 0 0 20px rgba(255, 215, 0, 0.65);
+animation: giftBounce 1.2s infinite ease-in-out;
+}
+.gift-box.locked {
+opacity: 0.8;
+cursor: not-allowed;
+}
+.gift-icon { font-size: 1.5rem; line-height: 1; }
+.gift-timer { font-size: 0.85rem; font-weight: bold; color: #bae6fd; }
+.gift-box.ready .gift-timer { color: #ffd700; }
+@keyframes giftBounce {
+0%, 100% { transform: translateY(0) scale(1); }
+50% { transform: translateY(-7px) scale(1.05); }
+}
+    </style>
+    </head>
+    
+    <body>
+    
+        <div class="garland" id="garland"></div>
+        <canvas id="snow-canvas"></canvas>
+        <div id="flash-overlay"></div>
+    
+        <div id="achievement-toast">
+            <div class="ach-icon">🏅</div>
+            <div class="ach-text">
+                <span class="ach-title">Достижение открыто!</span>
+                <span class="ach-name" id="ach-name-el">Название</span>
+            </div>
+        </div>
+        <button class="sound-btn" id="sound-btn" onclick="toggleSound()">🔊</button>
+        <div class="gift-box ready" id="gift-box" onclick="claimGift()">
+            <div class="gift-icon">🎁</div>
+            <div class="gift-timer" id="gift-timer">Забрать!</div>
+        </div>
+    
+        <div class="container">
+            <div class="winter-title">ХАЗИК</div>
+            <div class="subtitle">❄ Winter Edition ❄</div>
+    
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <span class="stat-label">Баланс</span>
+                    <span class="stat-value balance" id="balance-el">1000</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Win Streak</span>
+                    <span class="stat-value" id="streak-el">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Спинов</span>
+                    <span class="stat-value" id="spins-el">0</span>
+                </div>
+            </div>
+    
+            <div class="records-bar">
+                <div class="record-item">
+                    <span>🏆 Макс:</span>
+                    <span class="record-val" id="max-balance-el">1000</span>
+                </div>
+                <div class="record-item">
+                    <span>🔥 Серия:</span>
+                    <span class="record-val" id="max-streak-el">0</span>
+                </div>
+            </div>
+    
+            <div class="wheel-wrapper">
+                <div class="pointer" id="pointer"></div>
+                <canvas id="wheel-canvas" width="310" height="310"></canvas>
+            </div>
+    
+            <div id="status-msg">Выбери цвет и сделай ставку</div>
+            <button id="refill-btn" onclick="refillBalance()">Пополнить баланс (+500 ❄)</button>
+            <div class="history-bar" id="history-bar"></div>
+    
+            <div class="controls">
+                <div class="bet-input-row">
+                    <input type="number" id="bet-amount" value="100" min="10" inputmode="numeric">
+                    <button class="quick-bet" onclick="setBet(0.5)">1/2</button>
+                    <button class="quick-bet" onclick="setBet(2)">x2</button>
+                    <button class="quick-bet" onclick="setBet('max')">MAX</button>
+                </div>
+    
+                <div class="color-buttons">
+                    <button class="bet-btn red selected" data-color="red" onclick="selectColor('red')">Красн x2</button>
+                    <button class="bet-btn green" data-color="green" onclick="selectColor('green')">Зел x15</button>
+                    <button class="bet-btn black" data-color="black" onclick="selectColor('black')">Чёрн x2</button>
+                </div>
+    
+                <button id="spin-btn" onclick="spinWheel()">Крутить</button>
+            </div>
+        </div>
+    
+        <script>
+
+function buildGarland() {
+const garland = document.getElementById('garland');
+garland.innerHTML = '';
+const count = Math.floor(window.innerWidth / 34);
+for (let i = 0; i < count; i++) {
+garland.appendChild(document.createElement('span'));
+}
+}
+buildGarland();
+const snowCanvas = document.getElementById('snow-canvas');
+const snowCtx = snowCanvas.getContext('2d');
+snowCanvas.width = window.innerWidth;
+snowCanvas.height = window.innerHeight;
+const snowflakes = Array.from({ length: 65 }, () => ({
+x: Math.random() * snowCanvas.width,
+y: Math.random() * snowCanvas.height,
+radius: Math.random() * 2.5 + 1,
+speed: Math.random() * 1.4 + 0.5,
+wind: Math.random() * 0.5 - 0.25
+}));
+function drawSnow() {
+snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+snowCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+snowCtx.beginPath();
+for (let f of snowflakes) {
+snowCtx.moveTo(f.x, f.y);
+snowCtx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+}
+snowCtx.fill();
+for (let f of snowflakes) {
+f.y += f.speed;
+f.x += f.wind;
+if (f.y > snowCanvas.height) {
+f.y = -5;
+f.x = Math.random() * snowCanvas.width;
+}
+}
+requestAnimationFrame(drawSnow);
+}
+drawSnow();
+window.addEventListener('resize', () => {
+buildGarland();
+snowCanvas.width = window.innerWidth;
+snowCanvas.height = window.innerHeight;
+});
+            let audioCtx = null;
+            let isSoundEnabled = localStorage.getItem('hazik_sound') !== 'false';
+            const soundBtn = document.getElementById('sound-btn');
+
+            function updateSoundIcon() {
+                if (!soundBtn) return;
+                soundBtn.textContent = isSoundEnabled ? '🔊' : '🔇';
+                soundBtn.classList.toggle('muted', !isSoundEnabled);
+            }
+            updateSoundIcon();
+
+            function toggleSound() {
+                isSoundEnabled = !isSoundEnabled;
+                localStorage.setItem('hazik_sound', String(isSoundEnabled));
+                updateSoundIcon();
+                if (isSoundEnabled) playTickSound();
+            }
+
+            function getAudioContext() {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                return audioCtx;
+            }
+
+            function playTickSound() {
+                if (!isSoundEnabled) return;
+                const ctxA = getAudioContext();
+                const osc = ctxA.createOscillator();
+                const gain = ctxA.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(750, ctxA.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(150, ctxA.currentTime + 0.04);
+                gain.gain.setValueAtTime(0.4, ctxA.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctxA.currentTime + 0.04);
+                osc.connect(gain);
+                gain.connect(ctxA.destination);
+                osc.start();
+                osc.stop(ctxA.currentTime + 0.04);
+            }
+
+            function playWinSound(isJackpot) {
+                if (!isSoundEnabled) return;
+                const ctxA = getAudioContext();
+                const notes = isJackpot ? [523.25, 659.25, 783.99, 1046.50] : [523.25, 659.25];
+                notes.forEach((freq, idx) => {
+                    const osc = ctxA.createOscillator();
+                    const gain = ctxA.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctxA.currentTime + idx * 0.1);
+                    gain.gain.setValueAtTime(0.45, ctxA.currentTime + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctxA.currentTime + idx * 0.1 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctxA.destination);
+                    osc.start(ctxA.currentTime + idx * 0.1);
+                    osc.stop(ctxA.currentTime + idx * 0.1 + 0.35);
+                });
+            }
+const wheelCanvas = document.getElementById('wheel-canvas');
+const ctx = wheelCanvas.getContext('2d');
+const totalSectors = 21;
+const arc = (2 * Math.PI) / totalSectors;
+const sectors = Array.from({ length: totalSectors }, (_, i) => {
+if (i === 0) return { label: '❄15', color: '#16a34a', type: 'green' };
+return i % 2 === 1
+? { label: i, color: '#dc2626', type: 'red' }
+: { label: i, color: '#111827', type: 'black' };
+});
+function drawWheel() {
+const center = wheelCanvas.width / 2;
+const radius = center - 5;
+for (let i = 0; i < totalSectors; i++) {
+const angle = i * arc - Math.PI / 2 - arc / 2;
+ctx.beginPath();
+ctx.fillStyle = sectors[i].color;
+ctx.moveTo(center, center);
+ctx.arc(center, center, radius, angle, angle + arc);
+ctx.fill();
+ctx.lineWidth = 2;
+ctx.strokeStyle = '#ffd700';
+ctx.stroke();
+ctx.save();
+ctx.translate(center, center);
+ctx.rotate(angle + arc / 2);
+ctx.textAlign = 'right';
+ctx.fillStyle = '#ffffff';
+ctx.font = 'bold 13px Arial';
+ctx.fillText(sectors[i].label, radius - 14, 5);
+ctx.restore();
+}
+ctx.beginPath();
+ctx.arc(center, center, 28, 0, Math.PI * 2);
+ctx.fillStyle = '#0f172a';
+ctx.fill();
+ctx.lineWidth = 3;
+ctx.strokeStyle = '#38bdf8';
+ctx.stroke();
+}
+drawWheel();
+const ACHIEVEMENTS_LIST = {
+first_spin:  { title: 'Первый спин', icon: '🎡' },
+first_gift:  { title: 'Первый новогодний подарок', icon: '🎁' },
+first_green: { title: 'Зелёный джекпот (x15)!', icon: '🍀' },
+bal_1000:    { title: 'Первая 1 000 на балансе', icon: '💰' },
+bal_5000:    { title: 'Капитал: 5 000 монет', icon: '💎' },
+bal_10000:   { title: 'Магнат: 10 000 монет', icon: '👑' },
+bal_50000:   { title: 'Олигарх: 50 000 монет', icon: '🚀' },
+bal_100000:  { title: 'Легенда: 100 000 монет', icon: '🔥' },
+bal_500000:  { title: 'Император: 500 000 монет', icon: '❄️' },
+bal_1000000: { title: 'Миллионер ХАЗИКА: 1 000 000!', icon: '🏆' }
+};
+let unlockedAchievements = JSON.parse(localStorage.getItem('hazik_achievements')) || {};
+let achQueue = [];
+let isShowingAch = false;
+function unlockAchievement(id) {
+if (unlockedAchievements[id] || !ACHIEVEMENTS_LIST[id]) return;
+unlockedAchievements[id] = true;
+localStorage.setItem('hazik_achievements', JSON.stringify(unlockedAchievements));
+achQueue.push(ACHIEVEMENTS_LIST[id]);
+processAchQueue();
+}
+function processAchQueue() {
+if (isShowingAch || achQueue.length === 0) return;
+isShowingAch = true;
+const item = achQueue.shift();
+const toast = document.getElementById('achievement-toast');
+document.getElementById('ach-name-el').textContent = item.title;
+toast.querySelector('.ach-icon').textContent = item.icon;
+toast.classList.add('show');
+setTimeout(() => {
+toast.classList.remove('show');
+setTimeout(() => {
+isShowingAch = false;
+processAchQueue();
+}, 350);
+}, 3000);
+}
+function checkBalanceAchievements() {
+    const thresholds = new Array(1000, 5000, 10000, 50000, 100000, 500000, 1000000);
+for (let i = 0; i < thresholds.length; i++) {
+if (balance >= thresholds[i]) {
+unlockAchievement('bal_' + thresholds[i]);
+}
+}
+}
+let balance = parseInt(localStorage.getItem('hazik_balance'));
+if (isNaN(balance)) balance = 1000;
+let maxBalance = parseInt(localStorage.getItem('hazik_max_balance')) || balance;
+let maxStreak = parseInt(localStorage.getItem('hazik_max_streak')) || 0;
+let streak = 0;
+let totalSpins = 0;
+let selectedColor = 'red';
+let currentRotation = 0;
+let isSpinning = false;
+const balanceEl = document.getElementById('balance-el');
+const streakEl = document.getElementById('streak-el');
+const spinsEl = document.getElementById('spins-el');
+const maxBalEl = document.getElementById('max-balance-el');
+const maxStrEl = document.getElementById('max-streak-el');
+const statusMsg = document.getElementById('status-msg');
+const refillBtn = document.getElementById('refill-btn');
+const spinBtn = document.getElementById('spin-btn');
+const betInput = document.getElementById('bet-amount');
+const pointer = document.getElementById('pointer');
+function checkRecords() {
+if (balance > maxBalance) {
+maxBalance = balance;
+localStorage.setItem('hazik_max_balance', maxBalance);
+maxBalEl.classList.remove('new-record');
+void maxBalEl.offsetWidth;
+maxBalEl.classList.add('new-record');
+}
+if (streak > maxStreak) {
+maxStreak = streak;
+localStorage.setItem('hazik_max_streak', maxStreak);
+maxStrEl.classList.remove('new-record');
+void maxStrEl.offsetWidth;
+maxStrEl.classList.add('new-record');
+}
+maxBalEl.textContent = maxBalance;
+maxStrEl.textContent = maxStreak;
+}
+function updateUI() {
+balanceEl.textContent = balance;
+streakEl.textContent = streak;
+spinsEl.textContent = totalSpins;
+localStorage.setItem('hazik_balance', balance);
+refillBtn.style.display = balance <= 0 ? 'block' : 'none';
+checkRecords();
+checkBalanceAchievements();
+}
+updateUI();
+function selectColor(color) {
+if (isSpinning) return;
+selectedColor = color;
+document.querySelectorAll('.bet-btn').forEach(btn => {
+btn.classList.toggle('selected', btn.dataset.color === color);
+});
+}
+function setBet(mode) {
+if (isSpinning) return;
+let current = parseInt(betInput.value) || 0;
+if (mode === 0.5) betInput.value = Math.max(10, Math.floor(current / 2));
+if (mode === 2) betInput.value = Math.min(balance, current * 2);
+if (mode === 'max') betInput.value = balance;
+}
+function refillBalance() {
+balance += 500;
+statusMsg.textContent = 'Зимний бонус +500 начислен!';
+updateUI();
+}
+function triggerJackpotEffect() {
+const flash = document.getElementById('flash-overlay');
+flash.style.opacity = '1';
+setTimeout(() => { flash.style.opacity = '0'; }, 350);
+for (let i = 0; i < 35; i++) {
+const conf = document.createElement('div');
+conf.style.position = 'fixed';
+conf.style.left = Math.random() * 100 + 'vw';
+conf.style.top = '-10px';
+conf.style.width = '8px';
+conf.style.height = '8px';
+conf.style.background = ['#38bdf8', '#ffd700', '#ffffff'][Math.floor(Math.random() * 3)];
+conf.style.zIndex = '60';
+conf.style.borderRadius = '50%';
+conf.style.transition = 'transform 2s linear, opacity 2s';
+document.body.appendChild(conf);
+                            setTimeout(() => {
+                                conf.style.transform = 'translateY(105vh) rotate(' + (Math.random() * 360) + 'deg)';
+                                conf.style.opacity = '0';
+                            }, 20);
+                            setTimeout(() => conf.remove(), 2050);
+                        }
+                    }
+
+                    function spinWheel() {
+                        if (isSpinning) return;
+                        const bet = parseInt(betInput.value);
+
+                        if (!bet || bet <= 0 || bet > balance) {
+                            statusMsg.textContent = 'Некорректная ставка!';
+                            return;
+                        }
+
+                        isSpinning = true;
+                        spinBtn.disabled = true;
+                        balance -= bet;
+                        updateUI();
+                        statusMsg.textContent = 'Колесо вращается...';
+
+                        const winIndex = Math.floor(Math.random() * totalSectors);
+                        const sectorAngle = 360 / totalSectors;
+                        const extraSpins = 360 * 6;
+                        const targetAngle = 360 - (winIndex * sectorAngle);
+
+                        currentRotation += extraSpins + (targetAngle - (currentRotation % 360) + 360) % 360;
+                        wheelCanvas.style.transform = 'rotate(' + currentRotation + 'deg)';
+
+                        let lastSectorIndex = -1;
+
+                        function trackRotation() {
+                            if (!isSpinning) return;
+                            const style = window.getComputedStyle(wheelCanvas);
+                            const matrix = new DOMMatrixReadOnly(style.transform);
+                            let currentAngle = Math.round(Math.atan2(matrix.b, matrix.a) * (180 / Math.PI));
+                            if (currentAngle < 0) currentAngle += 360;
+
+                            const currentSectorIndex = Math.floor(((360 - currentAngle + sectorAngle / 2) % 360) / sectorAngle);
+                            if (currentSectorIndex !== lastSectorIndex) {
+                                lastSectorIndex = currentSectorIndex;
+                                playTickSound();
+                                pointer.classList.remove('tick');
+                                void pointer.offsetWidth;
+                                pointer.classList.add('tick');
+                            }
+                            requestAnimationFrame(trackRotation);
+                        }
+                        requestAnimationFrame(trackRotation);
+
+                        setTimeout(() => {
+                            isSpinning = false;
+                            spinBtn.disabled = false;
+                            totalSpins++;
+                            unlockAchievement('first_spin');
+
+                            const wonSector = sectors[winIndex];
+                            addHistory(wonSector);
+
+                            if (wonSector.type === selectedColor) {
+                                const mult = wonSector.type === 'green' ? 15 : 2;
+                                const winAmount = bet * mult;
+                                balance += winAmount;
+                                streak++;
+                                statusMsg.textContent = 'Победа! Выпало ' + wonSector.label + ' (+' + winAmount + ')';
+                                playWinSound(wonSector.type === 'green');
+                                if (wonSector.type === 'green') {
+                                    unlockAchievement('first_green');
+                                    triggerJackpotEffect();
+                                }
+                            } else {
+                                streak = 0;
+                                statusMsg.textContent = 'Не повезло. Выпало ' + wonSector.label;
+                            }
+
+                            updateUI();
+                        }, 4500);
+                    }
+
+                    function addHistory(sector) {
+                        const bar = document.getElementById('history-bar');
+                        const dot = document.createElement('div');
+                        dot.className = 'history-dot';
+                        dot.style.background = sector.color;
+                        dot.textContent = sector.label;
+                        bar.prepend(dot);
+                        if (bar.children.length > 9) bar.lastChild.remove();
+                    }
+
+                    const GIFT_COOLDOWN = 5 * 60 * 1000;
+                    const giftBox = document.getElementById('gift-box');
+                    const giftTimerEl = document.getElementById('gift-timer');
+
+                    function updateGiftTimer() {
+                        const nextTime = Number(localStorage.getItem('hazik_gift_next')) || 0;
+                        const diff = nextTime - Date.now();
+
+                        if (diff <= 0) {
+                            giftBox.classList.add('ready');
+                            giftBox.classList.remove('locked');
+                            giftTimerEl.textContent = 'Забрать!';
+                        } else {
+                            giftBox.classList.remove('ready');
+                            giftBox.classList.add('locked');
+                            const mins = Math.floor(diff / 60000);
+                            const secs = Math.floor((diff % 60000) / 1000);
+                            giftTimerEl.textContent = mins + ':' + (secs < 10 ? '0' : '') + secs;
+                        }
+                    }
+
+                    function claimGift() {
+                        const nextTime = Number(localStorage.getItem('hazik_gift_next')) || 0;
+                        if (Date.now() < nextTime) return;
+
+                        localStorage.setItem('hazik_gift_next', String(Date.now() + GIFT_COOLDOWN));
+                        updateGiftTimer();
+
+                        const prize = (Math.floor(Math.random() * 19) + 2) * 50;
+                        balance += prize;
+                        unlockAchievement('first_gift');
+                        updateUI();
+
+                        statusMsg.textContent = '🎁 Новогодний подарок: +' + prize + ' монет!';
+                        playWinSound(prize >= 700);
+                        if (prize >= 700) triggerJackpotEffect();
+                    }
+
+                    setInterval(updateGiftTimer, 1000);
+                    updateGiftTimer();
+                </script>
